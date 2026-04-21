@@ -1,93 +1,179 @@
-# Particle filter Package
-This package contains the Particle filter Package.
+# ROS 2 Particle Filter Foundations for TurtleBot3 Localization
 
-## Installation
+A robotics simulation project built with ROS 2 Jazzy that prepares the core building blocks of particle-filter localization for a TurtleBot3 robot. The package launches a Gazebo house-world simulation, generates map-derived distance and likelihood fields, and includes debug nodes for validating motion and sensor models.
 
-### Install ROS2 Jazzy
-Follow the instructions to install ROS2 Jazzy for Ubuntu 24.04 at: https://docs.ros.org/en/jazzy/Installation.html#. Please install ros-jazzy-desktop version.
+Originally developed for COMPSCI 603, this repository is presented here as an engineering portfolio project that demonstrates robotics software development, probabilistic modeling, and reproducible experimentation.
 
-### Create a Catkin Workspace (if none exists)
-Follow the instructions at: https://docs.ros.org/en/jazzy/Tutorials/Beginner-Client-Libraries/Creating-A-Workspace/Creating-A-Workspace.html
+## Project Snapshot
+
+- Built a ROS 2 package that launches TurtleBot3 simulation, ROS-Gazebo topic bridges, RViz visualization, and optional debugging workflows.
+- Generated occupancy-map, Euclidean distance-field, and likelihood-field artifacts from a saved SLAM map.
+- Implemented reusable Python utilities for map loading, coordinate transforms, field generation, and scan scoring.
+- Added motion-model and sensor-model debug nodes to inspect probabilistic behavior before integrating a full localization loop.
+- Organized the project with launch files, YAML parameters, scripts, maps, and documented reproduction steps.
+
+## Visual Results
+
+| Metric Map | Distance Field | Likelihood Field |
+| --- | --- | --- |
+| ![](doc/results/metric_map.png) | ![](doc/results/distance_field.png) | ![](doc/results/likelihood_field.png) |
+
+## Tech Stack
+
+- ROS 2 Jazzy
+- TurtleBot3 + Gazebo Sim
+- RViz2
+- Python, NumPy, SciPy, Pillow, Matplotlib
+- YAML configuration and ROS 2 launch files
+
+## Engineering Highlights
+
+### 1. Simulation orchestration
+
+`launch/particle_filter.launch.py` brings up the TurtleBot3 house world, ROS-Gazebo bridges for `/scan`, `/cmd_vel`, and `/clock`, an RViz session, and optional debug nodes for inspecting model behavior in simulation.
+
+### 2. Map-processing pipeline
+
+`scripts/generate_likelihood_field.py` reads a saved ROS occupancy map and produces:
+
+- `metric_map.png`
+- `distance_field.png`
+- `likelihood_field.png`
+- NumPy arrays for the distance and likelihood fields
+
+This pipeline converts a SLAM-generated map into data structures that are commonly used in particle-filter sensor models.
+
+### 3. Motion model debugging
+
+`scripts/motion_model_debug.py` subscribes to odometry, computes motion deltas, samples noisy robot motion using tunable alpha parameters, and publishes pose clouds for inspection in RViz.
+
+### 4. Sensor model debugging
+
+`scripts/sensor_model_debug.py` scores incoming laser scans against a precomputed distance field, publishes a live score, and visualizes beam hit endpoints in the map frame.
+
+### 5. Reusable robotics utilities
+
+`scripts/pf_utils.py` centralizes map parsing, occupancy interpretation, distance transforms, likelihood computation, quaternion helpers, and world-to-map conversion logic.
+
+## Repository Layout
+
+- `launch/particle_filter.launch.py`: main simulation and visualization entry point
+- `config/pf_params.yaml`: tunable parameters for motion and sensor model experiments
+- `scripts/generate_likelihood_field.py`: offline artifact generation from a saved map
+- `scripts/motion_model_debug.py`: motion model sampling and visualization
+- `scripts/sensor_model_debug.py`: sensor model scoring and hit visualization
+- `scripts/pf_utils.py`: shared math and map-processing utilities
+- `maps/house_map.yaml` and `maps/house_map.pgm`: saved environment map
+- `doc/results/`: generated output images and NumPy artifacts
+
+## What This Project Demonstrates
+
+- Robotics software integration in a ROS 2 ecosystem
+- Probabilistic robotics foundations for localization
+- Simulation-based development and debugging
+- Data processing with scientific Python libraries
+- Clear separation of launch, config, scripts, and generated artifacts
+
+## Current Scope
+
+This repository focuses on the foundational components of particle-filter localization: map preparation, motion-model sampling, and sensor-model scoring. A full closed-loop Monte Carlo Localization node with weighting, resampling, and global pose estimation would be the next natural extension.
+
+## Quick Start
+
+Install the core simulation dependencies:
+
 ```bash
-mkdir -p ~/ros2_ws/src
-cd ~/ros2_ws/
-colcon build
+sudo apt-get update
+sudo apt-get install -y \
+  ros-jazzy-turtlebot3-simulations \
+  ros-jazzy-turtlebot3-navigation2 \
+  ros-jazzy-turtlebot3-cartographer \
+  ros-jazzy-turtlebot3-teleop
 ```
 
-### Install the Turtlebot3 Simulation Package (for the Gazebo Simulation Environment)
-Carefully follow instructions at: https://emanual.robotis.com/docs/en/platform/turtlebot3/quick-start/ and install turtlebot3 simulation in the same workspace you created earlier
+Build inside your ROS 2 workspace:
 
-Make sure that you are able to clone and successfully compile `turtlebot3_simulations` as the gazebo world will come from this package. 
-
-
-### Download and Install the CS 603 Particle Filter Repository
 ```bash
-cd ~/ros2_ws/src
-git clone https://gitlab.com/peng-lab/particle-filter-ros2.git
-cd ~/ros2_ws
-colcon build
+cd ~/ros2_ws_assignment3
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select particle-filter-ros2
+source install/setup.bash
+export TURTLEBOT3_MODEL=burger
 ```
 
-## Running the Simulation
+Launch the simulation and RViz:
 
-### Generate Map Using GMapping (SLAM)
-To generate the map, you must launch the `cartographer.launch.py` file in the turtlebot3_cartographer package then move the triton robot around using the teleop file. For more information, you can refer to the turtlebot3_slam page (https://emanual.robotis.com/docs/en/platform/turtlebot3/slam_simulation/)
-
-### Robot Teleoperation (important note)
-
-In order for the robot to perform SLAM to generate the map, you may move the robot manually using the `teleop_keyboard` script in the `turtlebot3_teleop` package. 
-
-On a separate terminal, run: 
 ```bash
+ros2 launch particle-filter-ros2 particle_filter.launch.py
+```
+
+Enable optional debug nodes when needed:
+
+```bash
+ros2 launch particle-filter-ros2 particle_filter.launch.py debug_motion_model:=true
+ros2 launch particle-filter-ros2 particle_filter.launch.py debug_sensor_model:=true
+```
+
+## Reproducing the Mapping and Field Generation Workflow
+
+### 1. Start the simulation
+
+```bash
+cd ~/ros2_ws_assignment3
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+export TURTLEBOT3_MODEL=burger
+ros2 launch particle-filter-ros2 particle_filter.launch.py
+```
+
+### 2. Run SLAM in a second terminal
+
+```bash
+cd ~/ros2_ws_assignment3
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+export TURTLEBOT3_MODEL=burger
+ros2 launch turtlebot3_cartographer cartographer.launch.py use_sim_time:=True
+```
+
+### 3. Teleoperate the robot to build a map
+
+```bash
+cd ~/ros2_ws_assignment3
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
 export TURTLEBOT3_MODEL=burger
 ros2 run turtlebot3_teleop teleop_keyboard
 ```
 
-### Save the Map
+### 4. Save the generated map
 
-After you have a complete map, save it using the `nav2_map_server` package:
 ```bash
-ros2 run nav2_map_server map_saver_cli -f ~/map
-```
-
-### Generate the Metric Map and Likelihood Field
-
-Once you have the map, you can use it to generate the metric map that will be used for the sensor model. You can implement your code directly in the file `scripts/generate_likelihood_field.py`. This script should generate a  metric map and/or likelihood field that you will use in your sensor model for the particle filtering. 
-
-
-## Particle Filter
-
-To run the particle filter simulation environment: 
-```bash
-cd ~/ros2_ws
+cd ~/ros2_ws_assignment3
+source /opt/ros/jazzy/setup.bash
 source install/setup.bash
-export TURTLEBOT3_MODEL=burger
-ros2 launch particle-filter-ros2 particle_filter.launch
+ros2 run nav2_map_server map_saver_cli -f ~/ros2_ws_assignment3/src/particle-filter-ros2/maps/house_map
 ```
 
-Gazebo and RViz will also automatically launch, as well as some helper nodes for the necessary TF transforms and robot odometry. To visualize the particles, you can add a `PoseArray` display to the RViz window to visualize the particles you generate. You can also visualize the position of the robot by adding a `Pose` or `Odometry` display to the RViz window. You can also visualize the map by adding a `Map` display to the RViz window. Search the RViz documentation to learn more about `PoseArray`, `Map`, and `Odometry`. 
-
-# Displaying map on RVIZ
-
-To display map on the rviz, the map server needs to be started on a seperate terminal
+### 5. Generate the final field artifacts
 
 ```bash
-ros2 run nav2_map_server map_server --ros-args -p yaml_filename:=path_to_map_yaml_file
+cd ~/ros2_ws_assignment3
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 run particle-filter-ros2 generate_likelihood_field.py \
+  --map-yaml ~/ros2_ws_assignment3/src/particle-filter-ros2/maps/house_map.yaml \
+  --output-dir ~/ros2_ws_assignment3/src/particle-filter-ros2/doc/results
 ```
 
-and move the map_server from unconfigured to configure and activate state. To do so, run the following commands on a seperate terminal
+## Included Outputs
 
-```bash
-ros2 lifecycle set /map_server configure
-ros2 lifecycle set /map_server activate
-```
+The repository already includes generated results for quick review:
 
-However, make sure that RVIZ is listening to /map topic before making the state transition on map_server.
-The expected order of execution, therefore would be starting the map_server-> Setting up the map frame and listening to /map topic in RVIZ -> Making the transition to configure and activate on a seperate terminal.
-
-
-You can implement your code for the particle filter directly in the file `scripts/particle_filter.py`. 
-
-![Screenshot](doc/img/particle_filter_screenshot.png)
-
-
+- `maps/house_map.yaml`
+- `maps/house_map.pgm`
+- `doc/results/metric_map.png`
+- `doc/results/distance_field.png`
+- `doc/results/likelihood_field.png`
+- `doc/results/distance_field.npy`
+- `doc/results/likelihood_field.npy`
